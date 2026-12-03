@@ -10,11 +10,12 @@
 | `src/compile/` | 마크다운 + `template.hwpx` → HWPX 컴파일러 (코어 라이브러리) |
 | `src/parse/` | HWPX·이진 HWP → 마크다운 파서 및 변환기 (코어 라이브러리) |
 | `src/parse/adapter.rs` | 형식 감지(HWPX/HWP 매직 바이트)와 파서 어댑터 계약(`DocumentModel`) |
-| `src/parse/hwp.rs` | 이진 HWP(OLE) → 합성 HWPML 트리 어댑터 |
+| `src/parse/hwp.rs` | 이진 HWP(OLE) → 합성 HWPML 트리 어댑터 (`hwp_to_markdown_bytes` 진입점) |
 | `src/shared/` | 두 엔진이 공유하는 공용 모듈 (XML DOM, 글리프, dialect, error, zip 읽기) |
 | `vendor/` | 패치를 적용한 서드파티 크레이트(`hwp`, `cfb`) — 이유·목록은 `vendor/README.md` |
 | `src/bin/md2hwpx.rs` | `md2hwpx` CLI 진입점 바이너리 |
-| `src/bin/hwpx2md.rs` | `hwpx2md` CLI 진입점 바이너리 |
+| `src/bin/hwpx2md.rs` | `hwpx2md` CLI 진입점 바이너리 (HWPX 전용) |
+| `src/bin/hwp2md.rs` | `hwp2md` CLI 진입점 바이너리 (이진 HWP 전용) |
 | `web/` | 단일 통합 웹 애플리케이션 (2페이지 SPA, Vite + Svelte 5 + Tailwind 4) |
 | `web/wasm/` | 웹앱을 위한 단일 결합 Wasm 바인딩 (`compile_hwpx`, `convert_hwpx`) |
 
@@ -43,10 +44,12 @@ cargo test
 ./target/release/hwpx2md sample.hwpx sample.md
 # output을 생략하면 <입력줄기>.md로 저장한다
 
-# 이진 HWP(한/글 5.0, .hwp)도 같은 명령으로 변환한다 — 확장자가 아니라
-# 매직 바이트로 형식을 감지하며, 구조 복원(헤딩·불릿·표)은 HWPX와 같은
-# 파이프라인을 쓴다
-./target/release/hwpx2md 보고서.hwp 보고서.md
+# parse (hwp2md): 이진 HWP(한/글 5.0) 문서 → 마크다운 변환
+./target/release/hwpx2md의 HWP 전용 형제 바이너리다. 확장자가 아니라 매직
+# 바이트로 형식을 감지하며, 구조 복원(헤딩·불릿·표)은 hwpx2md와 같은
+# 파이프라인을 쓴다. 두 진입점은 형식을 엄격히 구분한다 — 잘못된 진입점은
+# 오류로 다른 쪽을 가리킨다.
+./target/release/hwp2md 보고서.hwp 보고서.md
 ```
 
 두 명령 모두 변환 결과를 stdout에 JSON `Report`로 출력하고, `-h`/`--help`와 `-v`/`--version`(빌드 날짜) 옵션을 지원한다. 종료 코드는 0=성공(경고가 있어도 0이고 경고는 stdout JSON `Report`에 그대로 남는다), 1=처리·검증·I/O 오류, 2=사용법·인자 오류이며, 오류 메시지는 한 줄 영어(`error: ...`)로 나온다.

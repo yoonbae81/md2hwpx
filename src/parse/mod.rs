@@ -1,5 +1,8 @@
-//! 문서 바이트(HWPX 패키지/이진 HWP) → 마크다운 문자열 인메모리 변환 공개
-//! API. 파일 I/O는 없으며, CLI(hwpx2md)와 Wasm(web/wasm)이 함께 쓴다.
+//! 문서 바이트 → 마크다운 문자열 인메모리 변환 공개 API. HWPX 패키지는
+//! `hwpx_to_markdown_bytes`(CLI `hwpx2md`), 이진 HWP는 `hwp_to_markdown_bytes`
+//! (CLI `hwp2md`)가 진입점이다. 파일 I/O는 없으며, CLI와 Wasm(web/wasm)이
+//! 함께 쓴다. 두 진입점은 형식을 엄격히 구분한다 — 어댑터 계층(adapter.rs)이
+//! 매직 바이트로 감지해 잘못된 진입점은 한 줄 오류로 다른 쪽을 가리킨다.
 
 pub use crate::shared::error;
 pub mod adapter;
@@ -22,11 +25,36 @@ use crate::shared::glyph;
 
 pub use error::{AppError, Result};
 
-/// CLI/Wasm 공용 진입점. `label`은 오류 메시지에 쓰이는 입력 출처(파일
-/// 경로 등)다. 입력 형식(HWPX 패키지/이진 HWP)은 어댑터 계층이 매직 바이트로
-/// 감지하고 형식별 파서가 같은 섹션 트리 계약으로 정규화한다.
-pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
-    let model = adapter::read_document(bytes, label)?;
+/// 형식별 파서를 고르고, 매직 바이트가 진입점의 형식과 다르면 다른 쪽
+/// 진입점을 가리키는 한 줄 오류로 거부한다.
+fn with_format(
+    format: adapter::DocumentFormat,
+    bytes: &[u8],
+    label: &str,
+) -> Result<adapter::DocumentModel> {
+    let Some(detected) = adapter::DocumentFormat::detect(bytes) else {
+        return Err(AppError(format!(
+            "{label}: not a HWPX package or HWP binary document"
+        )));
+    };
+    if detected != format {
+        return Err(AppError(match detected {
+            adapter::DocumentFormat::Hwp => {
+                format!("{label}: HWP binary detected — use hwp2md")
+            }
+            adapter::DocumentFormat::Hwpx => {
+                format!("{label}: HWPX package detected — use hwpx2md")
+            }
+        }));
+    }
+    adapter::parser_for(format)?.read(bytes, label)
+}
+
+/// 파서가 만든 문서 모델을 마크다운으로 바꾼다(형식 무관 공통 파이프라인).
+fn model_to_markdown(
+    model: adapter::DocumentModel,
+    label: &str,
+) -> Result<(String, report::Report)> {
     if model.sections.is_empty() {
         return Err(AppError(match model.format {
             adapter::DocumentFormat::Hwpx => format!("{label}: no HWPX section files found"),
@@ -39,6 +67,25 @@ pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, repo
     let raw = blocks.join("\n\n");
     let markdown = postprocess::postprocess_markdown(&raw);
     Ok((markdown, report::build(model.sections.len(), blocks.len(), stats)))
+}
+
+/// HWPX 패키지 전용 진입점. `label`은 오류 메시지에 쓰이는 입력 출처(파일
+/// 경로 등)다. 이진 HWP는 받지 않는다 — `hwp_to_markdown_bytes`를 쓴다.
+pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
+    model_to_markdown(
+        with_format(adapter::DocumentFormat::Hwpx, bytes, label)?,
+        label,
+    )
+}
+
+/// 이진 HWP(OLE 복합 문서, 한/글 5.0) 전용 진입점. HWPX 패키지는 받지
+/// 않는다 — `hwpx_to_markdown_bytes`를 쓴다.
+#[cfg(not(target_family = "wasm"))]
+pub fn hwp_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
+    model_to_markdown(
+        with_format(adapter::DocumentFormat::Hwp, bytes, label)?,
+        label,
+    )
 }
 
 #[cfg(test)]
@@ -56,6 +103,39 @@ mod tests {
         assert_eq!(report.sections, 1);
         assert_eq!(report.paragraph_count, 2);
         assert!(report.warnings.is_empty());
+    }
+
+    #[test]
+    fn hwpx_entry_rejects_hwp_binary_and_points_to_hwp2md() {
+        let mut bytes = vec![0xD0u8, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+        bytes.extend(std::iter::repeat(0u8).take(512));
+        let Err(e) = hwpx_to_markdown_bytes(&bytes, "doc.hwp") else {
+            panic!("HWP bytes must not parse through the hwpx entry");
+        };
+        assert!(e.0.contains("HWP binary detected — use hwp2md"), "{}", e.0);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn hwp_entry_rejects_hwpx_package_and_points_to_hwpx2md() {
+        let bytes = fixture_hwpx(&[]);
+        let Err(e) = hwp_to_markdown_bytes(&bytes, "doc.hwpx") else {
+            panic!("HWPX bytes must not parse through the hwp entry");
+        };
+        assert!(
+            e.0.contains("HWPX package detected — use hwpx2md"),
+            "{}",
+            e.0
+        );
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn hwp_entry_rejects_unknown_formats_with_one_line_error() {
+        let Err(e) = hwp_to_markdown_bytes(b"plain text", "doc.txt") else {
+            panic!("unknown format must be an error");
+        };
+        assert_eq!(e.0, "doc.txt: not a HWPX package or HWP binary document");
     }
 
     #[test]

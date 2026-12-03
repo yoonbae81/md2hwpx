@@ -96,16 +96,6 @@ pub fn parser_for(format: DocumentFormat) -> Result<Box<dyn DocumentParser>> {
     }
 }
 
-/// 형식 감지와 파서 실행을 한 번에. 알 수 없는 형식은 한 줄 오류.
-pub fn read_document(bytes: &[u8], label: &str) -> Result<DocumentModel> {
-    let Some(format) = DocumentFormat::detect(bytes) else {
-        return Err(AppError(format!(
-            "{label}: not a HWPX package or HWP binary document"
-        )));
-    };
-    parser_for(format)?.read(bytes, label)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,14 +117,6 @@ mod tests {
     fn unknown_bytes_are_not_detected() {
         assert_eq!(DocumentFormat::detect(b"<xml/>"), None);
         assert_eq!(DocumentFormat::detect(b""), None);
-    }
-
-    #[test]
-    fn read_document_rejects_unknown_formats_with_one_line_error() {
-        let Err(e) = read_document(b"plain text", "doc.hwp") else {
-            panic!("unknown format must be an error");
-        };
-        assert_eq!(e.0, "doc.hwp: not a HWPX package or HWP binary document");
     }
 
     #[test]

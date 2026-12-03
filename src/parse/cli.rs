@@ -7,54 +7,69 @@ pub struct Args {
     pub output: Option<PathBuf>,
 }
 
-pub const USAGE: &str = "\
-usage: hwpx2md <input.hwpx|input.hwp> [output.md]
+/// hwpx2md(HWPX 전용) 사용법.
+pub const HWPX_USAGE: &str = "\
+usage: hwpx2md <input.hwpx> [output.md]
 
 options:
   -v, --version   show build date
   -h, --help      show help";
 
-fn usage_error(message: &str) -> ! {
-    eprintln!("{USAGE}\n\nerror: {message}");
+/// hwp2md(이진 HWP 전용) 사용법.
+pub const HWP_USAGE: &str = "\
+usage: hwp2md <input.hwp> [output.md]
+
+options:
+  -v, --version   show build date
+  -h, --help      show help";
+
+fn usage_error(usage: &str, message: &str) -> ! {
+    eprintln!("{usage}\n\nerror: {message}");
     std::process::exit(2);
 }
 
 /// 인자 해석. 입력 파일은 필수 positional이고(기본 파일명 추측 없음),
 /// 생략하면 사용법을 출력하고 종료 코드 2로 끝난다. 출력 파일을 생략하면
-/// main이 `default_output_name`(<입력줄기>.md)으로 정한다.
-pub fn parse_args() -> Args {
+/// main이 `default_output_name`(<입력줄기>.md)으로 정한다. `bin_name`은
+/// -v/--version 출력과 오류 문구에 쓰인다.
+pub fn parse_args_with(bin_name: &str, usage: &str) -> Args {
     let mut positional: Vec<String> = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                println!("{usage}");
                 std::process::exit(0);
             }
             "-v" | "--version" => {
                 println!(
-                    "hwpx2md {} (built {})",
+                    "{bin_name} {} (built {})",
                     env!("CARGO_PKG_VERSION"),
                     env!("BUILD_DATE")
                 );
                 std::process::exit(0);
             }
             a if a.starts_with('-') && a.len() > 1 => {
-                usage_error(&format!("unrecognized option: {a}"));
+                usage_error(usage, &format!("unrecognized option: {a}"));
             }
             _ => positional.push(arg),
         }
     }
     if positional.is_empty() {
-        usage_error("missing required input file");
+        usage_error(usage, "missing required input file");
     }
     if positional.len() > 2 {
-        usage_error(&format!("too many arguments: {}", positional[2]));
+        usage_error(usage, &format!("too many arguments: {}", positional[2]));
     }
     Args {
         input: PathBuf::from(&positional[0]),
         output: positional.get(1).map(PathBuf::from),
     }
+}
+
+/// hwpx2md(HWPX 전용) 인자 해석.
+pub fn parse_args() -> Args {
+    parse_args_with("hwpx2md", HWPX_USAGE)
 }
 
 fn normalize_path(p: &Path) -> PathBuf {
