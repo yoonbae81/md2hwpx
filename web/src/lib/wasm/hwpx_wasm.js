@@ -31,8 +31,45 @@ export function compile_hwpx(source_md, template_bytes) {
 }
 
 /**
- * HWPX 바이트를 마크다운으로 변환한다. 성공 시
- * `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+ * 이진 HWP 바이트를 마크다운으로 변환한다(HWP 전용 — HWPX는 convert_hwpx).
+ * 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+ * 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
+ * @param {Uint8Array} input_bytes
+ * @param {string} label
+ * @returns {string}
+ */
+export function convert_hwp(input_bytes, label) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArray8ToWasm0(input_bytes, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(label, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.convert_hwp(retptr, ptr0, len0, ptr1, len1);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr3 = r0;
+        var len3 = r1;
+        if (r3) {
+            ptr3 = 0; len3 = 0;
+            throw takeObject(r2);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export3(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * HWPX 바이트를 마크다운으로 변환한다(HWPX 전용 — 이진 HWP는 convert_hwp).
+ * 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
  * 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
  * @param {Uint8Array} input_bytes
  * @param {string} label

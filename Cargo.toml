@@ -41,17 +41,17 @@ serde_json = { version = "1", features = ["preserve_order"] }
 zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 thiserror = "2"
+# 이진 HWP(OLE) 파서 어댑터 — vendor/의 패치본을 path로 직접 의존한다.
+# [patch.crates-io]는 이 저장소를 git 의존성으로 쓰는 소비자(conv hwpx_bridge)에게
+# 전파되지 않지만 path 의존성은 git 레포 안에 함께 실려 전파된다.
+# 웹(Wasm) 빌드에도 포함한다 — H2M 페이지가 .hwp 업로드를 받는다.
+hwp = { path = "vendor/hwp" }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 regex = { package = "regex-lite", version = "0.1" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 regex = "1"
-# 이진 HWP(OLE) 파서 어댑터 전용. 웹(Wasm) 빌드에는 포함하지 않는다.
-# vendor/의 패치본을 path로 직접 의존한다 — [patch.crates-io]는 이 저장소를
-# git 의존성으로 쓰는 소비자(conv hwpx_bridge)에게 전파되지 않지만 path
-# 의존성은 git 레포 안에 함께 실려 전파된다.
-hwp = { path = "vendor/hwp" }
 
 [build-dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

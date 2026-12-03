@@ -22,12 +22,26 @@ struct Converted {
     warnings: Vec<String>,
 }
 
-/// HWPX 바이트를 마크다운으로 변환한다. 성공 시
-/// `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+/// HWPX 바이트를 마크다운으로 변환한다(HWPX 전용 — 이진 HWP는 convert_hwp).
+/// 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
 /// 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
 #[wasm_bindgen]
 pub fn convert_hwpx(input_bytes: &[u8], label: &str) -> Result<String, JsValue> {
     let (markdown, report) = hwpx::parse::hwpx_to_markdown_bytes(input_bytes, label)
+        .map_err(|e| JsValue::from_str(&e.to_string()))?;
+    serde_json::to_string(&Converted {
+        markdown,
+        warnings: report.warnings,
+    })
+    .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// 이진 HWP 바이트를 마크다운으로 변환한다(HWP 전용 — HWPX는 convert_hwpx).
+/// 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+/// 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
+#[wasm_bindgen]
+pub fn convert_hwp(input_bytes: &[u8], label: &str) -> Result<String, JsValue> {
+    let (markdown, report) = hwpx::parse::hwp_to_markdown_bytes(input_bytes, label)
         .map_err(|e| JsValue::from_str(&e.to_string()))?;
     serde_json::to_string(&Converted {
         markdown,

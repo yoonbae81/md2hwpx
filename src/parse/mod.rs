@@ -7,7 +7,6 @@
 pub use crate::shared::error;
 pub mod adapter;
 pub mod cli;
-#[cfg(not(target_family = "wasm"))]
 pub mod hwp;
 pub mod hwpx;
 pub mod parse;
@@ -80,7 +79,6 @@ pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, repo
 
 /// 이진 HWP(OLE 복합 문서, 한/글 5.0) 전용 진입점. HWPX 패키지는 받지
 /// 않는다 — `hwpx_to_markdown_bytes`를 쓴다.
-#[cfg(not(target_family = "wasm"))]
 pub fn hwp_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
     model_to_markdown(
         with_format(adapter::DocumentFormat::Hwp, bytes, label)?,

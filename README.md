@@ -58,7 +58,7 @@ cargo test
 
 ## 웹 개발 (web/)
 
-웹앱은 1개의 애플리케이션 안에 2개의 페이지(`MD2HWPX`, `HWPX2MD`)가 통합된 SPA(Single Page Application)이며, 브라우저에서 100% 로컬(Wasm)로 실행되어 서버로 문서를 전송하지 않는다.
+웹앱은 1개의 애플리케이션 안에 2개의 페이지(`MD2HWPX`, `HWPX2MD`)가 통합된 SPA(Single Page Application)이며, 브라우저에서 100% 로컬(Wasm)로 실행되어 서버로 문서를 전송하지 않는다. HWPX2MD 페이지는 .hwpx와 이진 .hwp를 모두 받는다(매직 바이트로 판별, wasm 바인딩 `convert_hwpx`/`convert_hwp`).
 
 ```sh
 cd web

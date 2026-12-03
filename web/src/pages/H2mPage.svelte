@@ -16,7 +16,7 @@
     Zap,
   } from 'lucide-svelte'
   import SwapHeader from '../components/SwapHeader.svelte'
-  import { ensureWasm, convert_hwpx } from '../lib/wasm'
+  import { ensureWasm, convert_hwpx, convert_hwp } from '../lib/wasm'
   import { cycleTheme, getTheme } from '../lib/theme.svelte'
   import { buildH2mFilename as buildFilename, downloadText } from '../lib/download'
   import { copyText } from '../lib/clipboard'
@@ -108,9 +108,17 @@
     if (
       raw.includes('Zip archive') ||
       raw.includes('DTD/entity declaration') ||
-      raw.includes('no HWPX section files found')
+      raw.includes('no HWPX section files found') ||
+      raw.includes('HWPX package detected')
     ) {
       return 'HWPX 파일이 아니거나 손상된 파일입니다'
+    }
+    if (
+      raw.includes('cannot parse HWP binary document') ||
+      raw.includes('encrypted HWP documents') ||
+      raw.includes('no HWP body sections found')
+    ) {
+      return 'HWP 파일이 아니거나 손상·암호화된 파일입니다'
     }
     return '변환에 실패했습니다'
   }
@@ -153,6 +161,17 @@
     if (file) void convertFile(file)
   })
 
+  /** OLE 복합 문서 매직 바이트 — 이진 HWP다. 확장자보다 우선한다. */
+  function isHwpBytes(bytes: Uint8Array): boolean {
+    const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+    return ole.every((b, i) => bytes[i] === b)
+  }
+
+  /** 형식별 변환 함수 선택: HWPX와 이진 HWP는 wasm 바인딩이 분리돼 있다. */
+  function convertDocument(bytes: Uint8Array, name: string) {
+    return isHwpBytes(bytes) ? convert_hwp(bytes, name) : convert_hwpx(bytes, name)
+  }
+
   /** 파일 하나를 변환해 편집기에 넣는다. 실패해도 기존 text는 유지한다. */
   async function convertFile(file: File) {
     if (converting) return
@@ -166,7 +185,7 @@
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       await ensureWasm()
-      const result = JSON.parse(convert_hwpx(bytes, file.name)) as {
+      const result = JSON.parse(convertDocument(bytes, file.name)) as {
         markdown: string
         warnings: string[]
       }
@@ -181,8 +200,8 @@
     }
   }
 
-  /** 파일 여러 개 일괄 처리: hwpx만 곧바로 md로 연속 다운로드하고 마지막으로
-   *  성공한 파일만 편집기에 남긴다. hwpx가 아니거나 손상된 파일은 조용히 건너뛴다. */
+  /** 파일 여러 개 일괄 처리: hwpx/hwp를 곧바로 md로 연속 다운로드하고 마지막으로
+   *  성공한 파일만 편집기에 남긴다. 변환 불가 파일은 조용히 건너뛴다. */
   async function convertMany(files: File[]) {
     if (converting) return
     converting = true
@@ -198,7 +217,7 @@
             continue
           }
           const bytes = new Uint8Array(await file.arrayBuffer())
-          const result = JSON.parse(convert_hwpx(bytes, file.name)) as {
+          const result = JSON.parse(convertDocument(bytes, file.name)) as {
             markdown: string
             warnings: string[]
           }
@@ -207,7 +226,7 @@
           downloadText(result.markdown, buildFilename(file.name))
           last = { name: file.name, markdown: result.markdown, warnings: result.warnings }
         } catch {
-          // hwpx가 아닌 파일은 조용히 스킵
+          // 변환 불가 파일(.md 등)은 조용히 스킵
         }
       }
     } catch (e) {
@@ -362,7 +381,7 @@
         spellcheck="false"
         autocomplete="off"
         aria-label="마크다운 변환 결과"
-        placeholder="여기에 .hwpx 파일을 끌어다 놓으세요"
+        placeholder="여기에 .hwpx / .hwp 파일을 끌어다 놓으세요"
         class="absolute inset-0 h-full w-full resize-none overflow-y-auto px-4 pb-4 pr-12 pt-4 font-mono text-sm leading-relaxed outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-600 {textDragOver
           ? 'bg-emerald-50 dark:bg-emerald-950/40'
           : 'bg-transparent'}"
@@ -427,7 +446,7 @@
           : 'border-neutral-200 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'}"
       >
         <Upload class="size-4 shrink-0" />
-        <span class="truncate">다른 hwpx 드롭</span>
+        <span class="truncate">다른 파일 드롭</span>
       </button>
     {:else}
       <span class="min-w-0 flex-1"></span>
@@ -451,7 +470,7 @@
 
   <input
     type="file"
-    accept=".hwpx"
+    accept=".hwpx,.hwp"
     class="hidden"
     bind:this={fileInput}
     onchange={onFilePicked}

@@ -8,8 +8,15 @@
 export function compile_hwpx(source_md: string, template_bytes: Uint8Array): Uint8Array;
 
 /**
- * HWPX 바이트를 마크다운으로 변환한다. 성공 시
- * `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+ * 이진 HWP 바이트를 마크다운으로 변환한다(HWP 전용 — HWPX는 convert_hwpx).
+ * 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
+ * 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
+ */
+export function convert_hwp(input_bytes: Uint8Array, label: string): string;
+
+/**
+ * HWPX 바이트를 마크다운으로 변환한다(HWPX 전용 — 이진 HWP는 convert_hwp).
+ * 성공 시 `{"markdown": string, "warnings": string[]}` JSON 문자열을 반환하고,
  * 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
  */
 export function convert_hwpx(input_bytes: Uint8Array, label: string): string;
@@ -19,6 +26,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly compile_hwpx: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly convert_hwp: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly convert_hwpx: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
     readonly __wbindgen_export: (a: number, b: number) => number;

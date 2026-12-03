@@ -79,20 +79,13 @@ impl DocumentParser for HwpxParser {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
 pub use super::hwp::HwpParser;
 
-/// 형식에 맞는 파서 어댑터. 이진 HWP 파서는 웹(Wasm) 빌드에는 포함되지
-/// 않는다 — OLE 복합 문서 해석은 브라우저 번들 크기 대비 수요가 낮다.
+/// 형식에 맞는 파서 어댑터. Wasm(웹 H2M 페이지)도 이진 HWP를 지원한다.
 pub fn parser_for(format: DocumentFormat) -> Result<Box<dyn DocumentParser>> {
     match format {
         DocumentFormat::Hwpx => Ok(Box::new(HwpxParser)),
-        #[cfg(not(target_family = "wasm"))]
         DocumentFormat::Hwp => Ok(Box::new(HwpParser)),
-        #[cfg(target_family = "wasm")]
-        DocumentFormat::Hwp => Err(AppError(
-            "HWP binary input is not supported in the web build".to_string(),
-        )),
     }
 }
 

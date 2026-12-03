@@ -1,4 +1,4 @@
-import init, { compile_hwpx, convert_hwpx } from './wasm/hwpx_wasm.js'
+import init, { compile_hwpx, convert_hwpx, convert_hwp } from './wasm/hwpx_wasm.js'
 
 let wasmInit: Promise<void> | null = null
 
@@ -18,3 +18,6 @@ export { compile_hwpx }
 
 /** HWPX 바이트 → `{"markdown","warnings"}` JSON 문자열 (HWPX2MD용). */
 export { convert_hwpx }
+
+/** 이진 HWP 바이트 → `{"markdown","warnings"}` JSON 문자열 (HWPX2MD용). */
+export { convert_hwp }
