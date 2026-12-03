@@ -25,7 +25,8 @@ version = "0.8"
 version = "1"
 
 [dependencies.cfb]
-version = "0.7"
+# NOTE: (hwp-rs 패치) FAT 표식 검사를 완화한 판본 — 이 레포의 vendor/cfb.
+path = "../cfb"
 
 [dependencies.flate2]
 version = "1.0"

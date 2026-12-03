@@ -1,7 +1,10 @@
 # vendor/
 
 read-only 서드파티 크레이트를 crates.io 대신 저장소에 두는 디렉터리다. 루트
-`Cargo.toml`의 `[patch.crates-io]`가 이 경로를 가리킨다.
+크레이트와 `vendor/hwp`가 각각 path 의존성으로 가리킨다. `[patch.crates-io]`를
+쓰지 않는 이유: patch는 이 저장소를 git 의존성으로 쓰는 소비자(conv
+`hwpx_bridge`)에게 전파되지 않지만, path 의존성은 git 레포 안에 함께 실려
+전파된다 — 패치본이 단일 출처를 유지한다.
 
 ## 왜 vendoring 하는가
 
