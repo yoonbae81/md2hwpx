@@ -8,7 +8,7 @@ pub struct Args {
 }
 
 pub const USAGE: &str = "\
-usage: hwpx2md <input.hwpx> [output.md]
+usage: hwpx2md <input.hwpx|input.hwp> [output.md]
 
 options:
   -v, --version   show build date

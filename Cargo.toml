@@ -26,7 +26,8 @@ lto = true
 codegen-units = 1
 strip = true
 opt-level = "z"
-panic = "abort"
+# panic = "abort"는 쓰지 않는다 — HWP 어댑터가 서드파티 파서의 panic을
+# catch_unwind로 한 줄 오류로 바꾸려면 unwind가 필요하다.
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
@@ -42,7 +43,15 @@ regex = { package = "regex-lite", version = "0.1" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 regex = "1"
+# 이진 HWP(OLE) 파서 어댑터 전용. 웹(Wasm) 빌드에는 포함하지 않는다.
+hwp = "0.2.0"
 
 [build-dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 winresource = "0.1"
+
+# vendor/의 패치된 서드파티 크레이트를 crates.io 대신 쓴다(이유와 목록은
+# vendor/README.md).
+[patch.crates-io]
+hwp = { path = "vendor/hwp" }
+cfb = { path = "vendor/cfb" }

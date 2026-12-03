@@ -1,8 +1,11 @@
-//! HWPX 바이트 → 마크다운 문자열 인메모리 변환 공개 API.
-//! 파일 I/O는 없으며, CLI(main.rs)와 이후 Wasm(web/wasm)이 함께 쓴다.
+//! 문서 바이트(HWPX 패키지/이진 HWP) → 마크다운 문자열 인메모리 변환 공개
+//! API. 파일 I/O는 없으며, CLI(hwpx2md)와 Wasm(web/wasm)이 함께 쓴다.
 
 pub use crate::shared::error;
+pub mod adapter;
 pub mod cli;
+#[cfg(not(target_family = "wasm"))]
+pub mod hwp;
 pub mod hwpx;
 pub mod parse;
 pub mod postprocess;
@@ -20,17 +23,22 @@ use crate::shared::glyph;
 pub use error::{AppError, Result};
 
 /// CLI/Wasm 공용 진입점. `label`은 오류 메시지에 쓰이는 입력 출처(파일
-/// 경로 등)다.
+/// 경로 등)다. 입력 형식(HWPX 패키지/이진 HWP)은 어댑터 계층이 매직 바이트로
+/// 감지하고 형식별 파서가 같은 섹션 트리 계약으로 정규화한다.
 pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
-    let section_roots = hwpx::read_sections(bytes, label)?;
-    if section_roots.is_empty() {
-        return Err(AppError(format!("{label}: no HWPX section files found")));
+    let model = adapter::read_document(bytes, label)?;
+    if model.sections.is_empty() {
+        return Err(AppError(match model.format {
+            adapter::DocumentFormat::Hwpx => format!("{label}: no HWPX section files found"),
+            adapter::DocumentFormat::Hwp => format!("{label}: no HWP body sections found"),
+        }));
     }
-    let superscripts = hwpx::read_superscript_charprs(bytes, label)?;
-    let (blocks, stats) = parse::sections_to_blocks(&section_roots, &superscripts);
+    let (mut blocks, mut stats) = parse::sections_to_blocks(&model.sections, &model.superscripts);
+    // 파서(어댑터) 경고가 파이프라인 경고보다 앞선다 — 입력 해석 순서다.
+    stats.warnings = model.warnings.into_iter().chain(stats.warnings).collect();
     let raw = blocks.join("\n\n");
     let markdown = postprocess::postprocess_markdown(&raw);
-    Ok((markdown, report::build(section_roots.len(), blocks.len(), stats)))
+    Ok((markdown, report::build(model.sections.len(), blocks.len(), stats)))
 }
 
 #[cfg(test)]
