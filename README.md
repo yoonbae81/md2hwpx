@@ -17,9 +17,9 @@
 | `src/bin/hwpx2md.rs` | `hwpx2md` CLI 진입점 바이너리 (HWPX 전용) |
 | `src/bin/hwp2md.rs` | `hwp2md` CLI 진입점 바이너리 (이진 HWP 전용) |
 | `web/` | 단일 통합 웹 애플리케이션 (2페이지 SPA, Vite + Svelte 5 + Tailwind 4) |
-| `web/wasm/` | 웹앱을 위한 단일 결합 Wasm 바인딩 (`compile_hwpx`, `convert_hwpx`) |
+| `web/wasm/` | 웹앱을 위한 단일 결합 Wasm 바인딩 (`compile_hwpx`, `convert_hwpx`, `convert_hwp`) |
 
-Rust 라이브러리로도 사용할 수 있다: `hwpx::compile_hwpx_bytes`, `hwpx::compile_hwpx_labeled`, `hwpx::hwpx_to_markdown_bytes` (`src/lib.rs`에서 re-export).
+Rust 라이브러리로도 사용할 수 있다: `hwpx::compile_hwpx_bytes`, `hwpx::compile_hwpx_labeled`, `hwpx::hwpx_to_markdown_bytes`, `hwpx::hwp_to_markdown_bytes` (`src/lib.rs`에서 re-export).
 
 ## 빌드 및 테스트 (CLI)
 
