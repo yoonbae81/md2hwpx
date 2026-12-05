@@ -117,8 +117,21 @@ impl IDMappings {
             paragraph_shapes: read_items(cursor, version, paragraph_shapes),
             styles: read_items(cursor, version, styles),
             memo_shapes: read_items(cursor, version, memo_shapes),
-            change_trackings: read_items(cursor, version, change_trackings),
-            change_tracking_authors: read_items(cursor, version, change_tracking_authors),
+            change_trackings: {
+                let _ = (change_trackings, change_tracking_authors);
+                let mut ct = vec![];
+                while cursor.record_id(DocInfoRecord::HWPTAG_TRACK_CHANGE as u32)
+                    || cursor.record_id(DocInfoRecord::HWPTAG_TRACK_CHANGE_AUTHOR as u32)
+                {
+                    if cursor.record_id(DocInfoRecord::HWPTAG_TRACK_CHANGE as u32) {
+                        ct.extend(read_items(cursor, version, 1));
+                    } else {
+                        let _: Vec<ChangeTrackingAuthor> = read_items(cursor, version, 1);
+                    }
+                }
+                ct
+            },
+            change_tracking_authors: vec![],
         }
     }
 }

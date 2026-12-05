@@ -25,6 +25,12 @@ pub struct GenShapeObjectControl {
 impl GenShapeObjectControl {
     pub fn from_record(record: &mut Record, cursor: &mut RecordCursor, version: &Version) -> Self {
         let common_properties = CommonProperties::from_record(record, cursor, version);
+        while cursor.record_id(BodyTextRecord::HWPTAG_CTRL_DATA as u32) {
+            let _ = cursor.current();
+        }
+        while cursor.record_id(BodyTextRecord::HWPTAG_CTRL_DATA as u32) {
+            let _ = cursor.current();
+        }
         let element_properties = ElementProperties::from_record_cursor(cursor, true);
 
         let draw_text = if cursor.record_id(BodyTextRecord::HWPTAG_LIST_HEADER as u32) {
@@ -33,6 +39,12 @@ impl GenShapeObjectControl {
             None
         };
 
+        while cursor.record_id(BodyTextRecord::HWPTAG_CTRL_DATA as u32) {
+            let _ = cursor.current();
+        }
+        while cursor.record_id(BodyTextRecord::HWPTAG_CTRL_DATA as u32) {
+            let _ = cursor.current();
+        }
         let content = parse_content(&element_properties, cursor, version);
 
         Self {
