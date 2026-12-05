@@ -71,8 +71,10 @@ impl CurveRecord {
         }
 
         let mut segment_kinds = vec![];
-        for _ in 0..count - 1 {
-            segment_kinds.push(SegmentKind::from_u8(reader.read_u8().unwrap()).unwrap());
+        for _ in 0..count.saturating_sub(1) {
+            segment_kinds.push(
+                SegmentKind::from_u8(reader.read_u8().unwrap_or(0)).unwrap_or(SegmentKind::Line),
+            );
         }
 
         Self {

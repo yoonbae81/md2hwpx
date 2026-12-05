@@ -161,13 +161,17 @@ impl FromRecordCursor for CharShape {
         let shade_color = ColorRef::from_u32(reader.read_u32::<LittleEndian>().unwrap());
         let shadow_color = ColorRef::from_u32(reader.read_u32::<LittleEndian>().unwrap());
 
-        let border_fill_id = if *version >= Version::from_str("5.0.2.1") {
+        let border_fill_id = if *version >= Version::from_str("5.0.2.1")
+            && (record.size as u64) >= reader.position() + 2
+        {
             Some(reader.read_u16::<LittleEndian>().unwrap())
         } else {
             None
         };
 
-        let strike_color = if *version >= Version::from_str("5.0.3.0") {
+        let strike_color = if *version >= Version::from_str("5.0.3.0")
+            && (record.size as u64) >= reader.position() + 4
+        {
             Some(ColorRef::from_u32(
                 reader.read_u32::<LittleEndian>().unwrap(),
             ))

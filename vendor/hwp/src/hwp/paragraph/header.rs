@@ -62,7 +62,7 @@ impl ParagraphHeader {
         let instance_id = reader.read_u32::<LittleEndian>().unwrap();
 
         let tracking_change_merged = if *version >= Version::from_str("5.0.3.2") {
-            Some(reader.read_u16::<LittleEndian>().unwrap())
+            reader.read_u16::<LittleEndian>().ok()
         } else {
             None
         };

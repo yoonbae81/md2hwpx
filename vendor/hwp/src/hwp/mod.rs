@@ -50,21 +50,25 @@ impl HWP {
             let file_name = item.cfb_file_name();
             if file_name.is_some() {
                 let name = file_name.unwrap();
-                let mut stream = cfb.open_stream(format!("BinData/{}", name)).unwrap();
-                let mut buffer = vec![];
-                stream.read_to_end(&mut buffer).unwrap();
+                if let Ok(mut stream) = cfb.open_stream(format!("BinData/{}", name)) {
+                    let mut buffer = vec![];
+                    if stream.read_to_end(&mut buffer).is_ok() {
+                        let data = if item.compressed(&header) {
+                            let cursor = Cursor::new(&buffer);
+                            let mut reader = DeflateDecoder::new(cursor);
+                            let mut result = vec![];
+                            if reader.read_to_end(&mut result).is_ok() {
+                                result
+                            } else {
+                                buffer
+                            }
+                        } else {
+                            buffer
+                        };
 
-                let data = if item.compressed(&header) {
-                    let cursor = Cursor::new(buffer);
-                    let mut reader = DeflateDecoder::new(cursor);
-                    let mut result = vec![];
-                    reader.read_to_end(&mut result).unwrap();
-                    result
-                } else {
-                    buffer
-                };
-
-                bin_data.push(File { name, data });
+                        bin_data.push(File { name, data });
+                    }
+                }
             }
         }
 

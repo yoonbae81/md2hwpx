@@ -199,21 +199,21 @@ impl Outline {
         let width = reader.read_u32::<LittleEndian>().unwrap();
 
         let attribute = reader.read_u32::<LittleEndian>().unwrap();
-        let kind = BorderKind::from_u32(get_value_range(attribute, 0, 5)).unwrap();
+        let kind = BorderKind::from_u32(get_value_range(attribute, 0, 5)).unwrap_or(BorderKind::Solid);
         let default_cap = if ctrl_id == make_4chid!('$', 'p', 'i', 'c') {
             EndCap::Round
         } else {
             EndCap::Flat
         };
         let end_cap = EndCap::from_u32(get_value_range(attribute, 6, 9)).unwrap_or(default_cap);
-        let head_style = ArrowStyle::from_u32(get_value_range(attribute, 10, 15)).unwrap();
-        let tail_style = ArrowStyle::from_u32(get_value_range(attribute, 16, 21)).unwrap();
-        let head_size = ArrowSize::from_u32(get_value_range(attribute, 22, 25)).unwrap();
-        let tail_size = ArrowSize::from_u32(get_value_range(attribute, 26, 29)).unwrap();
+        let head_style = ArrowStyle::from_u32(get_value_range(attribute, 10, 15)).unwrap_or(ArrowStyle::None);
+        let tail_style = ArrowStyle::from_u32(get_value_range(attribute, 16, 21)).unwrap_or(ArrowStyle::None);
+        let head_size = ArrowSize::from_u32(get_value_range(attribute, 22, 25)).unwrap_or(ArrowSize::MediumMedium);
+        let tail_size = ArrowSize::from_u32(get_value_range(attribute, 26, 29)).unwrap_or(ArrowSize::MediumMedium);
         let head_fill = get_flag(attribute, 30);
         let tail_fill = get_flag(attribute, 31);
 
-        let style = OutlineStyle::from_u8(reader.read_u8().unwrap()).unwrap();
+        let style = OutlineStyle::from_u8(reader.read_u8().unwrap_or(0)).unwrap_or(OutlineStyle::Normal);
 
         Self {
             color,

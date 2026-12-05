@@ -212,7 +212,7 @@ impl Cell {
             reader.read_u16::<LittleEndian>().unwrap(),
         ];
 
-        let border_fill_id = reader.read_u16::<LittleEndian>().unwrap() - 1;
+        let border_fill_id = reader.read_u16::<LittleEndian>().unwrap_or(1).saturating_sub(1);
 
         Self {
             paragraph_list,
