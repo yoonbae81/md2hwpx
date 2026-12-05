@@ -31,10 +31,18 @@ read-only 서드파티 크레이트를 crates.io 대신 저장소에 두는 디�
 5. `paragraph/control/shape_object/picture.rs` — 그림 효과·추가정보 파싱이
    레코드 끝을 넘어 읽어 EOF panic하던 것. 본문 추출에 쓰이지 않아 파싱하지
    않는다(`additional_properties`는 항상 None).
+6. `doc_info/border_fill.rs` — 잘린 테두리/채우기 레코드: 그러데이션 마지막
+   옵션 바이트 부재, 단색 채우기 추가정보 부재 등으로 EOF panic하던 것. 선·
+   채우기 정보는 텍스트 추출에 미사용이라 EOF와 정의 범위 밖 값에서 기본값으로
+   채운다.
+7. `paragraph/control/common_properties.rs` — 구버전(한/글 5.0.0.x) 문서가
+   개체 공통 속성 레코드를 스펙보다 짧게 쓰는 사례. 개체 배치 메타데이터
+   (offset/width/height/zorder/margin/instance_id/prevent_page_break/
+   description)를 EOF 허용으로 읽는다.
 
 ### vendor/cfb (cfb 0.7.3, MIT)
 
-6. `internal/alloc.rs` — FAT 섹터 표식 일관성 검사를 생략한다. 한/글이 만든
+8. `internal/alloc.rs` — FAT 섹터 표식 일관성 검사를 생략한다. 한/글이 만든
    일부 CFB는 검사를 통과하지 않지만 읽기에는 문제가 없고, 이 크레이트는
    쓰기에 쓰이지 않는다.
 

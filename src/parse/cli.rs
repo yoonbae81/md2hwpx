@@ -15,9 +15,17 @@ options:
   -v, --version   show build date
   -h, --help      show help";
 
-/// hwp2md(이진 HWP 전용) 사용법.
-pub const HWP_USAGE: &str = "\
-usage: hwp2md <input.hwp> [output.md]
+/// hwp5md(이진 HWP 5.0 전용) 사용법.
+pub const HWP5_USAGE: &str = "\
+usage: hwp5md <input.hwp> [output.md]
+
+options:
+  -v, --version   show build date
+  -h, --help      show help";
+
+/// hwp3md(HWP 3.0 전용) 사용법.
+pub const HWP3_USAGE: &str = "\
+usage: hwp3md <input.hwp> [output.md]
 
 options:
   -v, --version   show build date

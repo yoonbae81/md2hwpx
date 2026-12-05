@@ -1,8 +1,21 @@
-use std::io::Seek;
+use std::io::{Read, Seek};
 
 use byteorder::{LittleEndian, ReadBytesExt};
 use num::FromPrimitive;
 use num_derive::FromPrimitive;
+
+/// NOTE: (hwp-rs 패치) EOF 허용 읽기 — 잘린 개체 공통 속성 레코드용.
+fn read_u32_or<T: Read>(reader: &mut T, default: u32) -> u32 {
+    reader.read_u32::<LittleEndian>().unwrap_or(default)
+}
+
+fn read_i32_or<T: Read>(reader: &mut T, default: i32) -> i32 {
+    reader.read_i32::<LittleEndian>().unwrap_or(default)
+}
+
+fn read_i16_or<T: Read>(reader: &mut T, default: i16) -> i16 {
+    reader.read_i16::<LittleEndian>().unwrap_or(default)
+}
 
 use crate::hwp::{
     record::{reader::RecordReader, tags::BodyTextRecord, Record, RecordCursor},
@@ -143,29 +156,32 @@ impl CommonProperties {
         let numbering_kind =
             NumberingKind::from_u32(get_value_range(attribute, 26, 28) % 4).unwrap();
 
+        // NOTE: (hwp-rs 패치) 구버전(한/글 5.0.0.x) 문서는 이 레코드를 스펙보다
+        // 짧게 쓴다. 개체 배치 메타데이터는 텍스트 추출에 쓰이지 않으므로
+        // EOF에서 기본값으로 채운다.
         let offset = Offset {
-            vertical: reader.read_u32::<LittleEndian>().unwrap(),
-            horizontal: reader.read_u32::<LittleEndian>().unwrap(),
+            vertical: read_u32_or(&mut reader, 0),
+            horizontal: read_u32_or(&mut reader, 0),
         };
 
-        let width = reader.read_u32::<LittleEndian>().unwrap();
-        let height = reader.read_u32::<LittleEndian>().unwrap();
-        let z_order = reader.read_i32::<LittleEndian>().unwrap();
+        let width = read_u32_or(&mut reader, 0);
+        let height = read_u32_or(&mut reader, 0);
+        let z_order = read_i32_or(&mut reader, 0);
 
         let margin = [
-            reader.read_i16::<LittleEndian>().unwrap(),
-            reader.read_i16::<LittleEndian>().unwrap(),
-            reader.read_i16::<LittleEndian>().unwrap(),
-            reader.read_i16::<LittleEndian>().unwrap(),
+            read_i16_or(&mut reader, 0),
+            read_i16_or(&mut reader, 0),
+            read_i16_or(&mut reader, 0),
+            read_i16_or(&mut reader, 0),
         ];
 
-        let instance_id = reader.read_u32::<LittleEndian>().unwrap();
+        let instance_id = read_u32_or(&mut reader, 0);
 
-        let prevent_page_break = reader.read_i32::<LittleEndian>().unwrap() == 0;
+        let prevent_page_break = read_i32_or(&mut reader, 0) == 0;
 
         // NOTE: (@hahnlee) len이 0이 아니라 아예 값이 없을 수도 있다
-        let description = if reader.stream_position().unwrap() < size {
-            reader.read_string::<LittleEndian>().unwrap()
+        let description = if reader.stream_position().unwrap_or(size) < size {
+            reader.read_string::<LittleEndian>().unwrap_or_default()
         } else {
             format!("")
         };

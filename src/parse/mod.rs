@@ -1,13 +1,15 @@
 //! 문서 바이트 → 마크다운 문자열 인메모리 변환 공개 API. HWPX 패키지는
-//! `hwpx_to_markdown_bytes`(CLI `hwpx2md`), 이진 HWP는 `hwp_to_markdown_bytes`
-//! (CLI `hwp2md`)가 진입점이다. 파일 I/O는 없으며, CLI와 Wasm(web/wasm)이
-//! 함께 쓴다. 두 진입점은 형식을 엄격히 구분한다 — 어댑터 계층(adapter.rs)이
+//! `hwpx_to_markdown_bytes`(CLI `hwpx2md`), 이진 HWP 5.0은
+//! `hwp5_to_markdown_bytes`(CLI `hwp5md`), HWP 3.0은 `hwp3_to_markdown_bytes`
+//! (CLI `hwp3md`)가 진입점이다. 파일 I/O는 없으며, CLI와 Wasm(web/wasm)이
+//! 함께 쓴다. 세 진입점은 형식을 엄격히 구분한다 — 어댑터 계층(adapter.rs)이
 //! 매직 바이트로 감지해 잘못된 진입점은 한 줄 오류로 다른 쪽을 가리킨다.
 
 pub use crate::shared::error;
 pub mod adapter;
 pub mod cli;
 pub mod hwp;
+pub mod hwp3;
 pub mod hwpx;
 pub mod parse;
 pub mod postprocess;
@@ -33,13 +35,16 @@ fn with_format(
 ) -> Result<adapter::DocumentModel> {
     let Some(detected) = adapter::DocumentFormat::detect(bytes) else {
         return Err(AppError(format!(
-            "{label}: not a HWPX package or HWP binary document"
+            "{label}: not a HWPX package or HWP 3.0/5.0 binary document"
         )));
     };
     if detected != format {
         return Err(AppError(match detected {
-            adapter::DocumentFormat::Hwp => {
-                format!("{label}: HWP binary detected — use hwp2md")
+            adapter::DocumentFormat::Hwp5 => {
+                format!("{label}: HWP 5.0 binary detected — use hwp5md")
+            }
+            adapter::DocumentFormat::Hwp3 => {
+                format!("{label}: HWP 3.0 document detected — use hwp3md")
             }
             adapter::DocumentFormat::Hwpx => {
                 format!("{label}: HWPX package detected — use hwpx2md")
@@ -57,7 +62,8 @@ fn model_to_markdown(
     if model.sections.is_empty() {
         return Err(AppError(match model.format {
             adapter::DocumentFormat::Hwpx => format!("{label}: no HWPX section files found"),
-            adapter::DocumentFormat::Hwp => format!("{label}: no HWP body sections found"),
+            adapter::DocumentFormat::Hwp5 => format!("{label}: no HWP body sections found"),
+            adapter::DocumentFormat::Hwp3 => format!("{label}: no HWP 3.0 body found"),
         }));
     }
     let (mut blocks, mut stats) = parse::sections_to_blocks(&model.sections, &model.superscripts);
@@ -65,11 +71,15 @@ fn model_to_markdown(
     stats.warnings = model.warnings.into_iter().chain(stats.warnings).collect();
     let raw = blocks.join("\n\n");
     let markdown = postprocess::postprocess_markdown(&raw);
-    Ok((markdown, report::build(model.sections.len(), blocks.len(), stats)))
+    Ok((
+        markdown,
+        report::build(model.sections.len(), blocks.len(), stats),
+    ))
 }
 
 /// HWPX 패키지 전용 진입점. `label`은 오류 메시지에 쓰이는 입력 출처(파일
-/// 경로 등)다. 이진 HWP는 받지 않는다 — `hwp_to_markdown_bytes`를 쓴다.
+/// 경로 등)다. 이진 HWP는 받지 않는다 — `hwp5_to_markdown_bytes` /
+/// `hwp3_to_markdown_bytes`를 쓴다.
 pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
     model_to_markdown(
         with_format(adapter::DocumentFormat::Hwpx, bytes, label)?,
@@ -77,19 +87,28 @@ pub fn hwpx_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, repo
     )
 }
 
-/// 이진 HWP(OLE 복합 문서, 한/글 5.0) 전용 진입점. HWPX 패키지는 받지
-/// 않는다 — `hwpx_to_markdown_bytes`를 쓴다.
-pub fn hwp_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
+/// 이진 HWP 5.0(OLE 복합 문서) 전용 진입점. HWPX 패키지와 HWP 3.0은 받지
+/// 않는다 — 각각 `hwpx_to_markdown_bytes`, `hwp3_to_markdown_bytes`를 쓴다.
+pub fn hwp5_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
     model_to_markdown(
-        with_format(adapter::DocumentFormat::Hwp, bytes, label)?,
+        with_format(adapter::DocumentFormat::Hwp5, bytes, label)?,
+        label,
+    )
+}
+
+/// HWP 3.0(한/글 3.0~97) 전용 진입점. HWPX 패키지와 이진 HWP 5.0은 받지
+/// 않는다 — 각각 `hwpx_to_markdown_bytes`, `hwp5_to_markdown_bytes`를 쓴다.
+pub fn hwp3_to_markdown_bytes(bytes: &[u8], label: &str) -> Result<(String, report::Report)> {
+    model_to_markdown(
+        with_format(adapter::DocumentFormat::Hwp3, bytes, label)?,
         label,
     )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::hwpx::test_fixtures::{fixture_hwpx, fixture_hwpx_with_header};
+    use super::*;
 
     #[test]
     fn converts_plain_paragraph_document() {
@@ -104,21 +123,25 @@ mod tests {
     }
 
     #[test]
-    fn hwpx_entry_rejects_hwp_binary_and_points_to_hwp2md() {
+    fn hwpx_entry_rejects_hwp_binary_and_points_to_hwp5md() {
         let mut bytes = vec![0xD0u8, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
         bytes.extend(std::iter::repeat(0u8).take(512));
         let Err(e) = hwpx_to_markdown_bytes(&bytes, "doc.hwp") else {
             panic!("HWP bytes must not parse through the hwpx entry");
         };
-        assert!(e.0.contains("HWP binary detected — use hwp2md"), "{}", e.0);
+        assert!(
+            e.0.contains("HWP 5.0 binary detected — use hwp5md"),
+            "{}",
+            e.0
+        );
     }
 
     #[cfg(not(target_family = "wasm"))]
     #[test]
-    fn hwp_entry_rejects_hwpx_package_and_points_to_hwpx2md() {
+    fn hwp5_entry_rejects_hwpx_package_and_points_to_hwpx2md() {
         let bytes = fixture_hwpx(&[]);
-        let Err(e) = hwp_to_markdown_bytes(&bytes, "doc.hwpx") else {
-            panic!("HWPX bytes must not parse through the hwp entry");
+        let Err(e) = hwp5_to_markdown_bytes(&bytes, "doc.hwpx") else {
+            panic!("HWPX bytes must not parse through the hwp5 entry");
         };
         assert!(
             e.0.contains("HWPX package detected — use hwpx2md"),
@@ -129,11 +152,43 @@ mod tests {
 
     #[cfg(not(target_family = "wasm"))]
     #[test]
-    fn hwp_entry_rejects_unknown_formats_with_one_line_error() {
-        let Err(e) = hwp_to_markdown_bytes(b"plain text", "doc.txt") else {
+    fn hwp5_entry_rejects_unknown_formats_with_one_line_error() {
+        let Err(e) = hwp5_to_markdown_bytes(b"plain text", "doc.txt") else {
             panic!("unknown format must be an error");
         };
-        assert_eq!(e.0, "doc.txt: not a HWPX package or HWP binary document");
+        assert_eq!(
+            e.0,
+            "doc.txt: not a HWPX package or HWP 3.0/5.0 binary document"
+        );
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn hwp3_entry_rejects_hwp5_binary_and_points_to_hwp5md() {
+        let mut bytes = vec![0xD0u8, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+        bytes.extend(std::iter::repeat(0u8).take(512));
+        let Err(e) = hwp3_to_markdown_bytes(&bytes, "doc.hwp") else {
+            panic!("HWP 5.0 bytes must not parse through the hwp3 entry");
+        };
+        assert!(
+            e.0.contains("HWP 5.0 binary detected — use hwp5md"),
+            "{}",
+            e.0
+        );
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn hwp5_entry_rejects_hwp3_document_and_points_to_hwp3md() {
+        let bytes = crate::parse::hwp3::V30_SIGNATURE.to_vec();
+        let Err(e) = hwp5_to_markdown_bytes(&bytes, "doc.hwp") else {
+            panic!("HWP 3.0 bytes must not parse through the hwp5 entry");
+        };
+        assert!(
+            e.0.contains("HWP 3.0 document detected — use hwp3md"),
+            "{}",
+            e.0
+        );
     }
 
     #[test]

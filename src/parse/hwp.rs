@@ -42,7 +42,7 @@ pub struct HwpParser;
 
 impl DocumentParser for HwpParser {
     fn format(&self) -> DocumentFormat {
-        DocumentFormat::Hwp
+        DocumentFormat::Hwp5
     }
 
     fn read(&self, bytes: &[u8], label: &str) -> Result<DocumentModel> {
@@ -78,7 +78,7 @@ impl DocumentParser for HwpParser {
             sections.push(root);
         }
         Ok(DocumentModel {
-            format: DocumentFormat::Hwp,
+            format: DocumentFormat::Hwp5,
             sections,
             superscripts: Default::default(),
             warnings: std::mem::take(&mut ctx.warnings),

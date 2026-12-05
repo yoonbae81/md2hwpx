@@ -1,19 +1,19 @@
 //! exe용 래퍼. 파일 I/O와 종료 코드 규약만 담당하고 변환 자체는
-//! lib(hwp2md 진입점)의 인메모리 파이프라인에 위임한다.
+//! lib(hwp3md 진입점)의 인메모리 파이프라인에 위임한다.
 
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use hwpx::shared::error::{create_error, err, io_context, open_error, Result};
 use hwpx::parse::cli;
 use hwpx::parse::report::Report;
+use hwpx::shared::error::{create_error, err, io_context, open_error, Result};
 
 fn run() -> Result<Report> {
-    let args = cli::parse_args_with("hwp2md", cli::HWP_USAGE);
+    let args = cli::parse_args_with("hwp3md", cli::HWP3_USAGE);
     let input_bytes = fs::read(&args.input).map_err(|e| open_error(&args.input, e))?;
     let label = args.input.display().to_string();
-    let (markdown, report) = hwpx::parse::hwp_to_markdown_bytes(&input_bytes, &label)?;
+    let (markdown, report) = hwpx::parse::hwp3_to_markdown_bytes(&input_bytes, &label)?;
     let output: PathBuf = args
         .output
         .clone()
@@ -23,9 +23,8 @@ fn run() -> Result<Report> {
     }
     if let Some(parent) = output.parent() {
         if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent).map_err(|e| {
-                io_context(format!("cannot create folder {}", parent.display()), e)
-            })?;
+            fs::create_dir_all(parent)
+                .map_err(|e| io_context(format!("cannot create folder {}", parent.display()), e))?;
         }
     }
     fs::write(&output, &markdown).map_err(|e| create_error(&output, e))?;

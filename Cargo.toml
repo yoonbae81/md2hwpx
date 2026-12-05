@@ -18,8 +18,12 @@ name = "hwpx2md"
 path = "src/bin/hwpx2md.rs"
 
 [[bin]]
-name = "hwp2md"
-path = "src/bin/hwp2md.rs"
+name = "hwp5md"
+path = "src/bin/hwp5md.rs"
+
+[[bin]]
+name = "hwp3md"
+path = "src/bin/hwp3md.rs"
 
 [workspace]
 members = [".", "web/wasm"]

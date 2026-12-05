@@ -41,7 +41,7 @@ pub fn convert_hwpx(input_bytes: &[u8], label: &str) -> Result<String, JsValue> 
 /// 실패 시 오류 메시지(AppError의 한 줄 영문)를 JsValue로 던진다.
 #[wasm_bindgen]
 pub fn convert_hwp(input_bytes: &[u8], label: &str) -> Result<String, JsValue> {
-    let (markdown, report) = hwpx::parse::hwp_to_markdown_bytes(input_bytes, label)
+    let (markdown, report) = hwpx::parse::hwp5_to_markdown_bytes(input_bytes, label)
         .map_err(|e| JsValue::from_str(&e.to_string()))?;
     serde_json::to_string(&Converted {
         markdown,

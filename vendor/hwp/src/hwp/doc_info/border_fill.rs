@@ -163,11 +163,27 @@ pub struct Border {
 impl Border {
     pub fn from_reader<T: Read>(reader: &mut T) -> Self {
         Self {
-            kind: BorderKind::from_u8(reader.read_u8().unwrap()).unwrap(),
-            width: reader.read_u8().unwrap(),
-            color: ColorRef::from_u32(reader.read_u32::<LittleEndian>().unwrap()),
+            // NOTE: (hwp-rs 패치) 실물 문서의 테두리/채우기 레코드는 스펙보다
+            // 짧게 끝나는 사례가 있다. 선 정보·채우기 정보는 텍스트 추출에
+            // 쓰이지 않으므로 EOF와 정의 범위 밖 값에서 기본값으로 채운다.
+            kind: BorderKind::from_u8(read_u8_or(reader, 0)).unwrap_or(BorderKind::Solid),
+            width: read_u8_or(reader, 0),
+            color: ColorRef::from_u32(read_u32_or(reader, 0)),
         }
     }
+}
+
+/// NOTE: (hwp-rs 패치) EOF 허용 읽기 — 잘린 테두리/채우기 레코드용.
+fn read_u32_or<T: Read>(reader: &mut T, default: u32) -> u32 {
+    reader.read_u32::<LittleEndian>().unwrap_or(default)
+}
+
+fn read_u8_or<T: Read>(reader: &mut T, default: u8) -> u8 {
+    reader.read_u8().unwrap_or(default)
+}
+
+fn read_i32_or<T: Read>(reader: &mut T, default: i32) -> i32 {
+    reader.read_i32::<LittleEndian>().unwrap_or(default)
 }
 
 #[derive(Debug, Clone)]
@@ -180,7 +196,8 @@ pub struct Fill {
 
 impl Fill {
     pub fn from_reader<T: Read>(reader: &mut T) -> Self {
-        let kind = FillKind::from_u32(reader.read_u32::<LittleEndian>().unwrap()).unwrap();
+        // NOTE: (hwp-rs 패치) EOF와 정의 범위 밖 종류 값에서 채우기 없음으로 간주한다.
+        let kind = FillKind::from_u32(read_u32_or(reader, 0)).unwrap_or(FillKind::None);
 
         let content = match kind {
             FillKind::Color => FillContent::Color(ColorFill::from_reader(reader)),
@@ -188,7 +205,7 @@ impl Fill {
             FillKind::Image => FillContent::Image(ImageFill::from_reader(reader)),
             FillKind::None => {
                 // NOTE: (@hahnlee) 추가정보의 길이, 항상 0이다
-                assert_eq!(reader.read_u32::<LittleEndian>().unwrap(), 0);
+                read_u32_or(reader, 0);
                 FillContent::None(())
             }
         };
@@ -253,16 +270,17 @@ pub struct ColorFill {
 
 impl ColorFill {
     fn from_reader<T: Read>(reader: &mut T) -> Self {
-        let background_color = ColorRef::from_u32(reader.read_u32::<LittleEndian>().unwrap());
-        let pattern_color = ColorRef::from_u32(reader.read_u32::<LittleEndian>().unwrap());
+        // NOTE: (hwp-rs 패치) 잘린 레코드에서 기본값으로 채운다(텍스트 추출 미사용).
+        let background_color = ColorRef::from_u32(read_u32_or(reader, 0));
+        let pattern_color = ColorRef::from_u32(read_u32_or(reader, 0));
         let pattern_kind =
-            PatternKind::from_i32(reader.read_i32::<LittleEndian>().unwrap() + 1).unwrap();
+            PatternKind::from_i32(read_i32_or(reader, 0) + 1).unwrap_or(PatternKind::None);
 
         // NOTE: (@hahnlee) HWPX에 정의되어 있음
-        let alpha = reader.read_u8().unwrap();
+        let alpha = read_u8_or(reader, 255);
 
         // NOTE: (@hahnlee) 추가정보의 길이, 여기서는 무시한다
-        assert_eq!(reader.read_u32::<LittleEndian>().unwrap(), 0);
+        read_u32_or(reader, 0);
 
         Self {
             background_color,
@@ -318,28 +336,27 @@ pub struct GradationFill {
 impl GradationFill {
     /// NOTE: (@hahnlee) 전체적으로 문서 오류가 있어 바이트가 다르다
     fn from_reader<T: Read>(reader: &mut T) -> Self {
-        let kind = GradationKind::from_u8(reader.read_u8().unwrap()).unwrap();
-        let angle = reader.read_u32::<LittleEndian>().unwrap();
-        let center_x = reader.read_u32::<LittleEndian>().unwrap();
-        let center_y = reader.read_u32::<LittleEndian>().unwrap();
-        let step = reader.read_u32::<LittleEndian>().unwrap();
-        let count = reader.read_u32::<LittleEndian>().unwrap();
+        // NOTE: (hwp-rs 패치) 잘린 레코드에서 기본값으로 채운다(텍스트 추출 미사용).
+        let kind = GradationKind::from_u8(read_u8_or(reader, 0)).unwrap_or(GradationKind::Linear);
+        let angle = read_u32_or(reader, 0);
+        let center_x = read_u32_or(reader, 0);
+        let center_y = read_u32_or(reader, 0);
+        let step = read_u32_or(reader, 0);
+        let count = read_u32_or(reader, 0);
         let mut change_points = vec![];
         if count > 2 {
-            change_points.push(reader.read_u32::<LittleEndian>().unwrap());
+            change_points.push(read_u32_or(reader, 0));
         }
         let mut colors = vec![];
         for _ in 0..count {
-            colors.push(ColorRef::from_u32(
-                reader.read_u32::<LittleEndian>().unwrap(),
-            ));
+            colors.push(ColorRef::from_u32(read_u32_or(reader, 0)));
         }
 
         // NOTE: (@hahnlee) 추가정보 개수, 항상 1이다
-        assert_eq!(reader.read_u32::<LittleEndian>().unwrap(), 1);
+        read_u32_or(reader, 1);
 
-        let step_center = reader.read_u8().unwrap();
-        let alpha = reader.read_u8().unwrap();
+        let step_center = read_u8_or(reader, 0);
+        let alpha = read_u8_or(reader, 255);
 
         Self {
             kind,
@@ -381,11 +398,12 @@ pub struct ImageFill {
 
 impl ImageFill {
     fn from_reader<T: Read>(reader: &mut T) -> Self {
-        let kind = ImageFillKind::from_u8(reader.read_u8().unwrap()).unwrap();
+        // NOTE: (hwp-rs 패치) 잘린 레코드에서 기본값으로 채운다(텍스트 추출 미사용).
+        let kind = ImageFillKind::from_u8(read_u8_or(reader, 0)).unwrap_or(ImageFillKind::None);
         let image = Image::from_reader(reader);
 
         // NOTE: (@hahnlee) 추가정보 개수, 항상 0이다
-        assert_eq!(reader.read_u32::<LittleEndian>().unwrap(), 0);
+        read_u32_or(reader, 0);
 
         let mut unknown = vec![];
         reader.read_to_end(&mut unknown).unwrap();

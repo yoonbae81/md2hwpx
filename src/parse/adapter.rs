@@ -21,23 +21,29 @@ pub enum DocumentFormat {
     /// HWPX 패키지(zip, `Contents/section*.xml`).
     Hwpx,
     /// 이진 HWP(OLE 복합 문서, 한/글 5.0).
-    Hwp,
+    Hwp5,
+    /// HWP 3.0(단일 스트림, 한/글 3.0~97).
+    Hwp3,
 }
 
 impl DocumentFormat {
     pub fn name(self) -> &'static str {
         match self {
             DocumentFormat::Hwpx => "HWPX",
-            DocumentFormat::Hwp => "HWP",
+            DocumentFormat::Hwp5 => "HWP 5.0",
+            DocumentFormat::Hwp3 => "HWP 3.0",
         }
     }
 
-    /// 매직 바이트 감지. zip(PK)은 HWPX, OLE 시그니처는 이진 HWP.
+    /// 매직 바이트 감지. zip(PK)은 HWPX, OLE 시그니처는 HWP 5.0,
+    /// HWP 3.0 시그니처는 HWP 3.0.
     pub fn detect(bytes: &[u8]) -> Option<Self> {
         if bytes.starts_with(b"PK\x03\x04") {
             Some(DocumentFormat::Hwpx)
         } else if bytes.starts_with(&OLE_SIGNATURE) {
-            Some(DocumentFormat::Hwp)
+            Some(DocumentFormat::Hwp5)
+        } else if bytes.starts_with(super::hwp3::V30_SIGNATURE) {
+            Some(DocumentFormat::Hwp3)
         } else {
             None
         }
@@ -80,12 +86,14 @@ impl DocumentParser for HwpxParser {
 }
 
 pub use super::hwp::HwpParser;
+pub use super::hwp3::Hwp3Parser;
 
 /// 형식에 맞는 파서 어댑터. Wasm(웹 H2M 페이지)도 이진 HWP를 지원한다.
 pub fn parser_for(format: DocumentFormat) -> Result<Box<dyn DocumentParser>> {
     match format {
         DocumentFormat::Hwpx => Ok(Box::new(HwpxParser)),
-        DocumentFormat::Hwp => Ok(Box::new(HwpParser)),
+        DocumentFormat::Hwp5 => Ok(Box::new(HwpParser)),
+        DocumentFormat::Hwp3 => Ok(Box::new(Hwp3Parser)),
     }
 }
 
@@ -103,7 +111,14 @@ mod tests {
     fn detects_hwp_by_ole_magic_regardless_of_extension() {
         let mut bytes = OLE_SIGNATURE.to_vec();
         bytes.extend_from_slice(b"whatever");
-        assert_eq!(DocumentFormat::detect(&bytes), Some(DocumentFormat::Hwp));
+        assert_eq!(DocumentFormat::detect(&bytes), Some(DocumentFormat::Hwp5));
+    }
+
+    #[test]
+    fn detects_hwp3_by_v30_signature() {
+        let mut bytes = super::super::hwp3::V30_SIGNATURE.to_vec();
+        bytes.extend_from_slice(b"body follows");
+        assert_eq!(DocumentFormat::detect(&bytes), Some(DocumentFormat::Hwp3));
     }
 
     #[test]
@@ -115,9 +130,8 @@ mod tests {
     #[test]
     fn hwpx_parser_delegates_to_zip_path() {
         let hs = r#"<?xml version="1.0" encoding="utf-8"?><hp:hs xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"><hp:p><hp:run><hp:t>텍스트</hp:t></hp:run></hp:p></hp:hs>"#;
-        let bytes = crate::shared::zip_read::test_fixtures::fixture_hwpx(&[
-            ("Contents/section0.xml", hs),
-        ]);
+        let bytes =
+            crate::shared::zip_read::test_fixtures::fixture_hwpx(&[("Contents/section0.xml", hs)]);
         let model = HwpxParser.read(&bytes, "sample.hwpx").unwrap();
         assert_eq!(model.format, DocumentFormat::Hwpx);
         assert_eq!(model.sections.len(), 1);

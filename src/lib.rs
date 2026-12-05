@@ -4,7 +4,8 @@ pub mod parse;
 
 pub use shared::error::AppError;
 pub use compile::{compile_hwpx_bytes, compile_hwpx_labeled};
-pub use parse::hwp_to_markdown_bytes;
+pub use parse::hwp3_to_markdown_bytes;
+pub use parse::hwp5_to_markdown_bytes;
 pub use parse::hwpx_to_markdown_bytes;
 
 #[cfg(test)]
