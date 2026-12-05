@@ -25,14 +25,33 @@ impl OverType {
         let ctrl_id = reader.read_u32::<LittleEndian>().unwrap();
 
         let text = reader.read_string::<LittleEndian>().unwrap();
-        let border_type = reader.read_u8().unwrap();
-        let character_size = reader.read_i8().unwrap();
-        let character_fold = reader.read_u8().unwrap();
+        let border_type = if (record.size as u64) >= reader.position() + 1 {
+            reader.read_u8().unwrap_or(0)
+        } else {
+            0
+        };
+        let character_size = if (record.size as u64) >= reader.position() + 1 {
+            reader.read_i8().unwrap_or(0)
+        } else {
+            0
+        };
+        let character_fold = if (record.size as u64) >= reader.position() + 1 {
+            reader.read_u8().unwrap_or(0)
+        } else {
+            0
+        };
 
-        let count = reader.read_u8().unwrap();
+        let count = if (record.size as u64) >= reader.position() + 1 {
+            reader.read_u8().unwrap_or(0)
+        } else {
+            0
+        };
         let mut char_shape_ids = Vec::with_capacity(count as usize);
 
         for _ in 0..count {
+            if (record.size as u64) < reader.position() + 4 {
+                break;
+            }
             char_shape_ids.push(reader.read_u32::<LittleEndian>().unwrap());
         }
 

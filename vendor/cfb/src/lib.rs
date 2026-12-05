@@ -285,7 +285,7 @@ impl<F: Read + Seek> CompoundFile<F> {
         let mut seen_sector_ids = FnvHashSet::default();
         let mut difat_sector_ids = Vec::new();
         let mut current_difat_sector = header.first_difat_sector;
-        while current_difat_sector != consts::END_OF_CHAIN {
+        while current_difat_sector != consts::END_OF_CHAIN && current_difat_sector != consts::FREE_SECTOR {
             if current_difat_sector > consts::MAX_REGULAR_SECTOR {
                 invalid_data!(
                     "DIFAT chain includes invalid sector index {}",
