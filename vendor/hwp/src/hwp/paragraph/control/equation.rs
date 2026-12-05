@@ -57,11 +57,17 @@ impl EquationRecord {
         reader.read_i16::<LittleEndian>().unwrap();
 
         // NOTE: (@hahnlee) 한글 표준 문서와 다른 부분, 용도 파악 필요.
-        reader.read_u16::<LittleEndian>().unwrap();
-
-        reader.read_string::<LittleEndian>().unwrap();
-
-        let font = reader.read_string::<LittleEndian>().unwrap();
+        if (record.size as u64) >= reader.position() + 2 {
+            let _ = reader.read_u16::<LittleEndian>();
+        }
+        if (record.size as u64) >= reader.position() + 2 {
+            let _ = reader.read_string::<LittleEndian>();
+        }
+        let font = if (record.size as u64) >= reader.position() + 2 {
+            reader.read_string::<LittleEndian>().unwrap_or_default()
+        } else {
+            String::new()
+        };
 
         Self { script, font }
     }
