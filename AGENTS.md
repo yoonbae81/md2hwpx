@@ -19,7 +19,7 @@ cd web && npm run dev   # 통합 개발 서버 http://localhost:8292/hwpx/compil
 cd web && npm run build # web/dist 정적 산출물 빌드
 ```
 
-- 웹용 공유 Wasm 바인딩은 `web/wasm` 크레이트. 재빌드:
+- **필수 규칙 — Rust 코어·벤더(`src/`, `vendor/`, `web/wasm/`) 수정 시 Wasm 재빌드 및 함께 커밋**: 웹 앱(`web/`)은 커밋된 `web/src/lib/wasm/hwpx_wasm_bg.wasm`을 직접 번들링하므로, `src/`·`vendor/`·`web/wasm/`을 수정할 때는 커밋 전에 반드시 `web/wasm`을 재빌드·최적화해 `web/src/lib/wasm/` 산출물을 함께 커밋한다(웹 서비스 반영 시 `npm run build:cloudflare && npm run cf:deploy`까지 실행). 재빌드:
   `wasm-pack build web/wasm --target web --release --out-name hwpx_wasm --out-dir ../src/lib/wasm` 뒤에
   `wasm-opt -Oz --enable-bulk-memory-opt --enable-nontrapping-float-to-int --enable-sign-ext --strip-debug --strip-producers web/src/lib/wasm/hwpx_wasm_bg.wasm -o web/src/lib/wasm/hwpx_wasm_bg.wasm` 뒤에
   `rm web/src/lib/wasm/.gitignore`.
