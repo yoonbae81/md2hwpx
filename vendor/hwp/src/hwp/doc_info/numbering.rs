@@ -32,7 +32,7 @@ impl FromRecordCursor for Numbering {
 
         let start = reader.read_u16::<LittleEndian>().unwrap();
 
-        if *version >= Version::from_str("5.0.2.5") {
+        if *version >= Version::from_str("5.0.2.5") && reader.position() + 28 <= record.size.into() {
             for i in 0..7 {
                 paragraph_heads[i].start_number = Some(reader.read_u32::<LittleEndian>().unwrap());
             }
@@ -43,7 +43,7 @@ impl FromRecordCursor for Numbering {
                 paragraph_heads.push(ParagraphHead::from_reader(&mut reader, true));
             }
 
-            if *version >= Version::from_str("5.1.0.0") {
+            if *version >= Version::from_str("5.1.0.0") && reader.position() + 12 <= record.size.into() {
                 for i in 7..10 {
                     paragraph_heads[i].start_number =
                         Some(reader.read_u32::<LittleEndian>().unwrap());

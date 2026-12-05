@@ -129,39 +129,41 @@ impl FromRecordCursor for ParagraphShape {
         let border_offset_top = reader.read_i16::<LittleEndian>().unwrap();
         let border_offset_bottom = reader.read_i16::<LittleEndian>().unwrap();
 
-        let attribute_v2 = if *version >= Version::from_str("5.0.1.7") {
+        let has_v2 = *version >= Version::from_str("5.0.1.7") && reader.position() + 4 <= record.size.into();
+        let attribute_v2 = if has_v2 {
             reader.read_u32::<LittleEndian>().unwrap()
         } else {
             0
         };
-        let single_line = if *version >= Version::from_str("5.0.1.7") {
+        let single_line = if has_v2 {
             Some(get_value_range(attribute_v2, 0, 1) > 0)
         } else {
             None
         };
-        let auto_spacing_kr_eng = if *version >= Version::from_str("5.0.1.7") {
+        let auto_spacing_kr_eng = if has_v2 {
             Some(get_flag(attribute_v2, 4))
         } else {
             None
         };
-        let auto_spacing_kr_num = if *version >= Version::from_str("5.0.1.7") {
+        let auto_spacing_kr_num = if has_v2 {
             Some(get_flag(attribute_v2, 5))
         } else {
             None
         };
 
-        let attribute_v3 = if *version >= Version::from_str("5.0.2.5") {
+        let has_v3 = *version >= Version::from_str("5.0.2.5") && reader.position() + 8 <= record.size.into();
+        let attribute_v3 = if has_v3 {
             reader.read_u32::<LittleEndian>().unwrap()
         } else {
             0
         };
-        let line_spacing_kind = if *version >= Version::from_str("5.0.2.5") {
-            Some(LineSpacingKind::from_u32(get_value_range(attribute_v3, 0, 4)).unwrap())
+        let line_spacing_kind = if has_v3 {
+            LineSpacingKind::from_u32(get_value_range(attribute_v3, 0, 4))
         } else {
             None
         };
 
-        let line_spacing = if *version >= Version::from_str("5.0.2.5") {
+        let line_spacing = if has_v3 {
             Some(reader.read_u32::<LittleEndian>().unwrap())
         } else {
             None

@@ -111,7 +111,9 @@ impl ElementProperties {
                 ids.push(reader.read_u32::<LittleEndian>().unwrap());
             }
             children_ids = Some(ids);
-            instance_id = Some(reader.read_u32::<LittleEndian>().unwrap());
+            if (record.size as u64) >= reader.position() + 4 {
+                instance_id = Some(reader.read_u32::<LittleEndian>().unwrap());
+            }
             assert_eq!(record.size as u64, reader.position());
         }
 

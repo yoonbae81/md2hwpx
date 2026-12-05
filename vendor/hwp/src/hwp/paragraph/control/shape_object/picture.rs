@@ -97,9 +97,13 @@ impl PictureRecord {
 
         let image = Image::from_reader(&mut reader);
 
-        outline.alpha = reader.read_u8().unwrap();
+        outline.alpha = if (record.size as u64) > reader.position() {
+            reader.read_u8().unwrap_or(0)
+        } else {
+            0
+        };
 
-        let instance_id = if record.size as u64 > reader.position() {
+        let instance_id = if (record.size as u64) >= reader.position() + 4 {
             Some(reader.read_u32::<LittleEndian>().unwrap())
         } else {
             None

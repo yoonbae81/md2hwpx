@@ -55,17 +55,17 @@ impl AutoNumber {
         let ctrl_id = reader.read_u32::<LittleEndian>().unwrap();
 
         let properties = reader.read_u32::<LittleEndian>().unwrap();
-        let kind = NumberKind::from_u32(get_value_range(properties, 0, 3)).unwrap();
-        let number_shape = NumberShape::from_u32(get_value_range(properties, 4, 11)).unwrap();
+        let kind = NumberKind::from_u32(get_value_range(properties, 0, 3)).unwrap_or(NumberKind::Page);
+        let number_shape = NumberShape::from_u32(get_value_range(properties, 4, 11)).unwrap_or(NumberShape::Digit);
         let superscript = get_flag(properties, 12);
 
         let number = reader.read_u16::<LittleEndian>().unwrap();
 
-        let user_char = char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap();
+        let user_char = char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap_or('\0');
         let prefix_char =
-            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap();
+            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap_or('\0');
         let suffix_char =
-            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap();
+            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap_or('\0');
 
         Self {
             ctrl_id,
@@ -101,7 +101,7 @@ impl NewNumber {
         let ctrl_id = reader.read_u32::<LittleEndian>().unwrap();
 
         let properties = reader.read_u32::<LittleEndian>().unwrap();
-        let kind = NumberKind::from_u32(get_value_range(properties, 0, 3)).unwrap();
+        let kind = NumberKind::from_u32(get_value_range(properties, 0, 3)).unwrap_or(NumberKind::Page);
 
         let number = reader.read_u16::<LittleEndian>().unwrap();
 
