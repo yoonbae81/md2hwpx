@@ -35,8 +35,11 @@ impl FromRecordCursor for Bullet {
             char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap();
         let use_image = reader.read_u32::<LittleEndian>().unwrap() > 0;
         let image = Image::from_reader(&mut reader);
-        let checked_char =
-            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap();
+        let checked_char = if (record.size as u64) >= reader.position() + 2 {
+            char::from_u32(reader.read_u16::<LittleEndian>().unwrap().into()).unwrap_or('\0')
+        } else {
+            '\0'
+        };
 
         Self {
             paragraph_head,

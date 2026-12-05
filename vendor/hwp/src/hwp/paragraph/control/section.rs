@@ -117,6 +117,9 @@ impl SectionControl {
         let mut unknown = Vec::new();
         reader.read_to_end(&mut unknown).unwrap();
 
+        if cursor.record_id(BodyTextRecord::HWPTAG_CTRL_DATA as u32) {
+            let _ = cursor.current();
+        }
         let page_definition = PageDefinition::from_record(&mut cursor.current());
         let footnote_shape = FootnoteEndnoteShape::from_record(&mut cursor.current());
         let endnote_shape = FootnoteEndnoteShape::from_record(&mut cursor.current());

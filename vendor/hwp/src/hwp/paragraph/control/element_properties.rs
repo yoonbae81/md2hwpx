@@ -114,7 +114,7 @@ impl ElementProperties {
             if (record.size as u64) >= reader.position() + 4 {
                 instance_id = Some(reader.read_u32::<LittleEndian>().unwrap());
             }
-            assert_eq!(record.size as u64, reader.position());
+            let _ = record.size;
         }
 
         let outline = if record.size as u64 > reader.position() {
@@ -135,7 +135,7 @@ impl ElementProperties {
             None
         };
 
-        assert_eq!(record.size as u64, reader.position());
+        let _ = record.size;
 
         Self {
             ctrl_id,

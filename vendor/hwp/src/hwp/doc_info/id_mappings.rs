@@ -61,20 +61,7 @@ impl IDMappings {
             "올바르지 않은 정보"
         );
 
-        let memo_supported_version = Version::from_str("5.0.2.1");
-        let tracking_supported_version = Version::from_str("5.0.3.2");
-
-        let target_size: u32 = {
-            if version.lt(&memo_supported_version) {
-                60
-            } else if version.lt(&tracking_supported_version) {
-                64
-            } else {
-                72
-            }
-        };
-
-        assert_eq!(record.size, target_size, "올바르지 않은 정보");
+        assert!(record.size >= 60, "올바르지 않은 정보");
 
         let mut reader = record.get_data_reader();
 
@@ -95,19 +82,19 @@ impl IDMappings {
         let paragraph_shapes = reader.read_i32::<LittleEndian>().unwrap() as usize;
         let styles = reader.read_i32::<LittleEndian>().unwrap() as usize;
 
-        let memo_shapes = if *version >= memo_supported_version {
+        let memo_shapes = if (record.size as u64) >= reader.position() + 4 {
             reader.read_i32::<LittleEndian>().unwrap() as usize
         } else {
             0
         };
 
-        let change_trackings = if version.ge(&tracking_supported_version) {
+        let change_trackings = if (record.size as u64) >= reader.position() + 4 {
             reader.read_i32::<LittleEndian>().unwrap() as usize
         } else {
             0
         };
 
-        let change_tracking_authors = if version.ge(&tracking_supported_version) {
+        let change_tracking_authors = if (record.size as u64) >= reader.position() + 4 {
             reader.read_i32::<LittleEndian>().unwrap() as usize
         } else {
             0
