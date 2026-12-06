@@ -10,6 +10,7 @@ pub mod adapter;
 pub mod cli;
 pub mod hwp;
 pub mod hwp3;
+pub mod hwp_images;
 pub mod hwpx;
 pub mod parse;
 pub mod postprocess;

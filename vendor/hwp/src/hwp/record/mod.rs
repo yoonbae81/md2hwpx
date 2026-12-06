@@ -39,15 +39,22 @@ pub struct RecordCursor {
 impl RecordCursor {
     pub fn new<T: Read>(reader: &mut T) -> Self {
         let mut data = Vec::new();
-        reader.read_to_end(&mut data).unwrap();
+        reader.read_to_end(&mut data).ok();
 
         let mut reader = Cursor::new(&data);
         let mut records = vec![];
 
+        // 스트림이 잘렸거나 압축이 깨진 문서가 드물다(실측: 2026-12 quarantine
+        // 샘플). unwrap으로 panic하면 문서 전체가 "cannot parse"로 거부되므로,
+        // 손상 지점까지 읽은 레코드만으로 부분 파싱을 시도한다.
         while reader.position() < (data.len() as u64) {
-            let (tag_id, level, size, mut data) = reader.read_record::<LittleEndian>().unwrap();
+            let Ok((tag_id, level, size, mut data)) = reader.read_record::<LittleEndian>() else {
+                break;
+            };
             let mut buf = Vec::new();
-            data.read_to_end(&mut buf).unwrap();
+            if data.read_to_end(&mut buf).is_err() {
+                break;
+            }
 
             records.insert(0, Record::new(tag_id, level, size, buf));
         }
