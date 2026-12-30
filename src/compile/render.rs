@@ -242,9 +242,18 @@ fn render_labeled_item(
         replace_run_text(&runs[4], &rest, Some(&char_pr["body"]));
     } else {
         replace_run_text_preserving_leading(&runs[2], &label, Some(&char_pr["keyword"]));
+        // keyword와 body 사이 간격: 템플릿이 [[depth*:keyword]]와
+        // [[depth*:body]] 메모를 붙여 놓은 prototype은 간격 run도 인라인
+        // 공백도 없어 라벨과 본문이 붙어 나온다. 간격 run 공백 → 라벨 뒤
+        // 인라인 공백 → 한 칸 순서로 간격 텍스트를 확보하고, 간격의
+        // 글자모양은 항상 [[depth*:body]] 메모 run의 것으로 통일한다.
         clear_run_preserving_leading(&runs[3]);
-        if original_count <= 3 {
-            fill_separator(&runs[3], &sep2, Some(&char_pr["keyword"]));
+        if run_text(&runs[3]).is_empty() {
+            let separator = if sep2.is_empty() { " " } else { sep2.as_str() };
+            fill_separator(&runs[3], separator, Some(&char_pr["body"]));
+        } else {
+            let gap = run_text(&runs[3]);
+            replace_run_text(&runs[3], &gap, Some(&char_pr["body"]));
         }
         replace_run_text_preserving_leading(&runs[4], &rest, Some(&char_pr["body"]));
     }
@@ -848,6 +857,75 @@ mod tests {
         // 원문자 번호는 출력 불릿 자리에, 본문은 그 뒤에 남는다.
         assert_eq!(content_texts[2][0], " ①");
         assert_eq!(content_texts[2][2], "둘째 항목");
+    }
+
+    #[test]
+    fn depth_item_without_label_keeps_one_bullet_shaped_space() {
+        // 라벨 없는 항목: 글머리와 본문 사이 공백은 한 칸(bullet 글자모양)이고
+        // 라벨·간격 run은 비워 본문만 남는다.
+        let xml = r#"<hp:p xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"><hp:run charPrIDRef="11"><hp:t>□</hp:t></hp:run><hp:run charPrIDRef="12"><hp:t> </hp:t></hp:run><hp:run charPrIDRef="13"><hp:t>샘플</hp:t></hp:run></hp:p>"#;
+        let paragraph = parse(xml.as_bytes()).unwrap();
+        render_labeled_item(&paragraph, "본문", "□", &depth_styles()).unwrap();
+        let runs = run_text_and_style(&paragraph);
+        assert_eq!(runs.len(), 5, "runs: {runs:?}");
+        assert_eq!(runs[1], (" ".to_string(), "12".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[2], (String::new(), "22".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[3], (String::new(), "22".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[4], ("본문".to_string(), "23".to_string()), "runs: {runs:?}");
+    }
+
+    fn depth_styles() -> HashMap<String, String> {
+        HashMap::from([
+            ("bullet".to_string(), "21".to_string()),
+            ("keyword".to_string(), "22".to_string()),
+            ("body".to_string(), "23".to_string()),
+            ("bullet_text".to_string(), "□".to_string()),
+        ])
+    }
+
+    fn run_text_and_style(paragraph: &NodeRef) -> Vec<(String, String)> {
+        find_children(paragraph, HP, "run")
+            .iter()
+            .map(|r| {
+                (
+                    run_text(r),
+                    r.borrow().get_attr("charPrIDRef").unwrap_or_default(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn depth_item_without_gap_run_inserts_one_body_shaped_space() {
+        // [[depth*:keyword]]와 [[depth*:body]] 메모가 붙어 있는 4-run
+        // prototype: 간격 run이 없어도 라벨과 본문 사이 한 칸이 끼고, 그 칸의
+        // 글자모양은 body 메모 run이다.
+        let xml = r#"<hp:p xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"><hp:run charPrIDRef="11"><hp:t>□</hp:t></hp:run><hp:run charPrIDRef="12"><hp:t> </hp:t></hp:run><hp:run charPrIDRef="13"><hp:t>(샘플)</hp:t></hp:run><hp:run charPrIDRef="14"><hp:t>샘플</hp:t></hp:run></hp:p>"#;
+        let paragraph = parse(xml.as_bytes()).unwrap();
+        render_labeled_item(&paragraph, "(샘플) 본문", "□", &depth_styles()).unwrap();
+        let runs = run_text_and_style(&paragraph);
+        assert_eq!(runs.len(), 5, "runs: {runs:?}");
+        assert_eq!(runs[0], ("□".to_string(), "21".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[1], (" ".to_string(), "12".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[2], ("(샘플)".to_string(), "22".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[3], (" ".to_string(), "23".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[4], ("본문".to_string(), "23".to_string()), "runs: {runs:?}");
+    }
+
+    #[test]
+    fn depth_item_single_run_gap_takes_body_shape() {
+        // 한 run에 담긴 prototype `□ (샘플) 샘플`: 라벨 뒤 간격은 라벨 뒤
+        // 인라인 공백으로 확보되지만 그 칸의 글자모양은 keyword가 아니라
+        // body 메모 run이다.
+        let xml = r#"<hp:p xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"><hp:run charPrIDRef="31"><hp:t>□ (샘플) 샘플</hp:t></hp:run></hp:p>"#;
+        let paragraph = parse(xml.as_bytes()).unwrap();
+        render_labeled_item(&paragraph, "(샘플) 본문", "□", &depth_styles()).unwrap();
+        let runs = run_text_and_style(&paragraph);
+        assert_eq!(runs.len(), 5, "runs: {runs:?}");
+        assert_eq!(runs[1], (" ".to_string(), "21".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[2], ("(샘플)".to_string(), "22".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[3], (" ".to_string(), "23".to_string()), "runs: {runs:?}");
+        assert_eq!(runs[4], ("본문".to_string(), "23".to_string()), "runs: {runs:?}");
     }
 
     #[test]

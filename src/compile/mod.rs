@@ -181,6 +181,22 @@ mod tests {
     }
 
     #[test]
+    fn depth_item_with_label_keeps_keyword_body_gap() {
+        // [[depth*:keyword]] [[depth*:body]] 메모가 붙어 있는 실제 템플릿의
+        // depth prototype도 라벨과 본문 사이 빈칸을 잃지 않는다.
+        let template = real_template();
+        let md = "제목: T\n\n□ (현황) 라벨 붙은 항목\n\n○ (전망) 라벨 붙은 둘째\n";
+        let (bytes, _) = compile_hwpx_bytes(md, &template, &[]).expect("compile must succeed");
+        let (root, _) = crate::compile::hwpx::read_template_parts_bytes(&bytes, "test").unwrap();
+        let xml = crate::shared::xmltree::serialize(&root, true);
+        let plain = strip_xml_tags(&xml);
+        assert!(plain.contains("(현황) 라벨"), "라벨·본문 사이 빈칸 누락: {}", plain);
+        assert!(plain.contains("(전망) 라벨"), "라벨·본문 사이 빈칸 누락: {}", plain);
+        assert!(!plain.contains("(현황)라벨"), "붙어 나옴: {}", plain);
+        assert!(!plain.contains("(전망)라벨"), "붙어 나옴: {}", plain);
+    }
+
+    #[test]
     fn attach_title_at_document_head_still_swaps_cover() {
         let template = real_template();
         let md = "[[붙임]] 별도계약 손실위험 안내\n\n본문입니다.\n";
